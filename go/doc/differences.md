@@ -123,19 +123,15 @@ text matcher. It now keeps the saturated value ParseFloat already returns:
 | `-1e-999` | negative zero |
 | `1e` (no exponent digits) | text (`"1e"`) |
 
-Both fixes live in `github.com/tabnas/parser/go`, so they reach jsonic only once
-the engine is republished; a `GOWORK=off` build (what the Makefile and CI use)
-still resolves the last published `@tabnas/parser` until then. Non-range parse
-failures still yield NaN and fall through to the text matcher, so `123abc`
-behaviour above is unchanged.
+Both fixes live in `github.com/tabnas/parser/go`, so they reach jsonic through
+the published engine release that `go/go.mod` requires, which carries them.
+Non-range parse failures still yield NaN and fall through to the text matcher,
+so `123abc` behaviour above is unchanged.
 
 The same applies to the strict-JSON key fix below: it is an engine-side change,
-so `go test ./...` (workspace on, sibling `parser`) sees it, while
-`GOWORK=off go test ./...` still resolves published `parser/go v0.6.1` and
-fails the two non-string-key rows in
-`test/spec/alignment-strict-json-mode-errors.tsv`. That failure is expected and
-clears when `parser/go` publishes; the fixture pins the correct behaviour
-rather than the stale one.
+which reaches jsonic through that same published release, so
+`go test ./...` passes the non-string-key rows in
+`test/spec/alignment-strict-json-mode-errors.tsv`.
 
 Strict-JSON keys are **aligned** and are no longer a difference.
 `Jsonic.make('json')` and Go's `MakeJSON` both restrict map keys to quoted

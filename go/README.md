@@ -79,7 +79,7 @@ grammars.
 > checkout of this repo builds on its own (the same model the TypeScript
 > package uses). To build against unreleased ones, clone
 > `https://github.com/tabnas/parser.git` and `https://github.com/tabnas/json.git`
-> next to this repo and point a `go.work` at them.
+> next to this repo and point a `go.work` at them. Never commit that file.
 
 ## Configured Instance
 

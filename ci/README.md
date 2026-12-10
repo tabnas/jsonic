@@ -32,9 +32,10 @@ The Rust gate staged here has been promoted and now lives in
 `.github/workflows/rust.yml`:
 
 - **`rust.yml`**, the Rust gate: `ci/rust/run.sh` (formatting, build, the
-  shared fixtures, doctests, clippy, and a lockfile check that exempts
-  only the sibling crates' versions) on the MSRV pinned in
-  `rs/Cargo.toml`. It clones `tabnas/parser`, `tabnas/json` and
-  `tabnas/support` beside the checkout, because the crate takes all three
-  as path dependencies and none is published. `make test-rs` is the fast
-  local loop; the script is what CI runs.
+  shared fixtures, doctests and clippy, each `--locked`) on the MSRV
+  pinned in `rs/Cargo.toml`. Every crate comes from crates.io at the
+  version `rs/Cargo.lock` records, and no other repository is cloned.
+  Until 10 December 2026 it cloned `tabnas/parser`, `tabnas/json` and
+  `tabnas/support` beside the checkout, for a manifest that took them by
+  path. `make test-rs` is the fast local loop; the script is what CI
+  runs.
