@@ -54,7 +54,9 @@ number-sep-space	{"number":{"sep":" "}}	a:1 0, b : 2 000 	ERROR:unexpected@1:14	
 #       parser#139 (P3) — the TypeScript escape decode now requires the full
 #       hex run, so it stops inventing a character from a truncated escape.
 #
-# Every one now agrees between the ports. MEASURE AGAINST THE SIBLING
-# CHECKOUTS: polyglot-ci links them, so these suites run against parser's
-# main, not the version this repo pins. Against the pinned release the six
-# rows still look live, which is a statement about a build nothing runs.
+# Every one now agrees between the ports, against the engine release this
+# repo pins: re-measured 2026-12-10 with scripts/parity-probe.sh on parser
+# 0.12.22. MEASURE AGAINST THAT RELEASE: since admin ADR-34 CI links no
+# sibling checkout, so these suites run against the version this repo
+# pins, and a run against a linked checkout is a statement about a build
+# nothing runs.

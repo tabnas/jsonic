@@ -96,11 +96,9 @@ dependents, so `tabnas-jsonic` alone does not put `tabnas` in your extern
 prelude, and the examples above that name `tabnas::Tabnas` would not
 resolve. Only `JsonicError` is re-exported.
 
-In this repository, the engine and the JSON core are taken by path from
-sibling checkouts of `https://github.com/tabnas/parser` and
-`https://github.com/tabnas/json` instead, and the test suite additionally
-needs `https://github.com/tabnas/support` beside the repository, for the
-shared fixture runner.
+This repository's own `Cargo.toml` names the engine and the JSON core the
+same way, as `tabnas-parser` and `tabnas-json` on crates.io, and the test
+suite takes `tabnas-support` from there too, for the shared fixture runner.
 
 ## Differences from the canonical TypeScript
 
@@ -147,15 +145,17 @@ where the host language has no way to say what JavaScript says:
 
 ## Build and test
 
-The engine, the JSON core and the fixture runner are path dependencies
-on sibling checkouts, so there is nothing to fetch:
+The engine, the JSON core and the fixture runner come from crates.io, at
+the versions `Cargo.lock` records, and cargo fetches them on the first
+build:
 
 ```bash
 cargo test --all-targets
 ```
 
 Or, from the repository root, `make test-rs`. For what CI would say,
-including formatting and the lockfile check, run `ci/rust/run.sh`.
+including formatting and `--locked` on every command, run
+`ci/rust/run.sh`.
 
 The suite runs every shared `../test/spec/*.tsv` fixture, the same files
 the TypeScript and Go suites run: the standard-shaped ones through the

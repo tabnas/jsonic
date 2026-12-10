@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 jsonic is a **lenient JSON parser**: it accepts standard JSON and then
@@ -92,18 +116,17 @@ no CLI source, and no grammar-conversion code — just the library.
 |---|---|
 | [`ts/`](ts/) | **Canonical** TypeScript/JavaScript implementation — the `@tabnas/jsonic` npm package. Supplies the relaxed-JSON grammar on top of the [`tabnas`](https://github.com/tabnas/parser) engine and the `@tabnas/json` grammar core (both dependencies). |
 | [`go/`](go/) | Go port — a grammar plugin (`github.com/tabnas/jsonic/go`) for the Go `tabnas` engine (`github.com/tabnas/parser/go`), mirroring the TS split. Supplies `jsonic.Grammar` (a `tabnas.Plugin`) and the legacy `jsonic.Make`/`Parse` API. `require`s `github.com/tabnas/parser/go` and `github.com/tabnas/json/go` at their published versions, with no `replace` (the Go analogue of the TS registry deps). |
-| [`rs/`](rs/) | Rust port: the `tabnas-jsonic` crate (library `tabnas_jsonic`), a grammar plugin for the Rust `tabnas` engine over the `tabnas-json` core, mirroring the same split. Supplies `jsonic` / `plugin()` (the engine plugin), `register_jsonic_grammar`, and `make` / `make_with` / `make_json` / `parse`. Depends on sibling `tabnas/parser`, `tabnas/json` and (tests only) `tabnas/support` checkouts via Cargo `path` dependencies. `rs/AGENTS.md` has the crate-specific hazards. |
+| [`rs/`](rs/) | Rust port: the `tabnas-jsonic` crate (library `tabnas_jsonic`), a grammar plugin for the Rust `tabnas` engine over the `tabnas-json` core, mirroring the same split. Supplies `jsonic` / `plugin()` (the engine plugin), `register_jsonic_grammar`, and `make` / `make_with` / `make_json` / `parse`. Depends on the `tabnas` crate (`tabnas-parser` on crates.io) and `tabnas-json`, and for the tests on `tabnas-support`, each at its published release. `rs/AGENTS.md` has the crate-specific hazards. |
 | [`tabnas.plugin.json`](tabnas.plugin.json) | The plugin manifest, with the format's **translation part**: its `translate` object says jsonic reads as a tree and writes from one, whatever its root (`root`), through the `json` render [alchemy](https://github.com/tabnas/alchemy) carries, and its `loss` lines, which a host prints verbatim, say what that render does not keep (comments, trailing commas, the relaxed spellings, which are written in JSON's forms, and a number that is not finite, which JSON has no spelling for and is written as null). Its `translate.transduce` names the format's **transducer part**, [`alchemy/transduce.alc`](alchemy/transduce.alc): the document's JSON events from the jsonic grammar's rule passes, hand-written over json's rule shape since the relaxed forms are built in the grammar's actions, through which a host that reads parser events (dmog's `translate` and `run --grammar`) reads a document: a `val`'s scalar at its close, so an implicit list whose first element is a scalar starts before it, an undefined value null in an object and nothing in a list, a separator with no value a null element, a pair inside a list dropped, the empty document null; every event the one the walk of the grammar's value under its default options gives (the options every host that reads a part builds the grammar with; the passes carry none, so a host that sets `list.pair`, `list.child`, `info.map` or `lex.emptyResult` reads the document whole), two shapes aside that the host's tree contract refuses and the host reads whole, an implicit list whose first element is a container and a member name repeated, which `map.extend` merges. `npm run embed` in `ts/` copies the manifest and the transducer into every runtime (`ts/src/translate.ts`, `go/translate/` and `rs/translate/`, which the Rust crate serves as `manifest_text()`), and each runtime's translation test holds the copies to the files: change a file at the root, then run the embed, never a copy by hand. |
 | [`test/spec/`](test/spec/) | Shared `.tsv` conformance fixtures (`input → expected`, or `ERROR:<code>`). Run by all three suites; each has a registration test that fails when a fixture is run by nobody. |
 | [`ts/doc/grammar.svg`](ts/doc/grammar.svg), [`ts/doc/grammar.txt`](ts/doc/grammar.txt) | Railroad/syntax diagram of the live grammar (generated by `@tabnas/railroad`). |
 
 ## The tabnas engine dependency
 
-The TypeScript and Go halves take their `@tabnas` dependencies at their
-**published** versions, from the npm registry and the Go module proxy.
-Only the Rust crate needs sibling checkouts, because `rs/Cargo.toml` names
-its tabnas dependencies by path (they are all on crates.io, but the
-committed manifest stays path-only):
+Every port takes its tabnas dependencies at their **published**
+versions, from the npm registry, the Go module proxy and crates.io, at
+the versions the manifests and lockfiles name, as the third core
+principle requires:
 
 - TypeScript: `@tabnas/parser` and `@tabnas/json` are `peerDependencies`
   (`">=0"`) in `ts/package.json` and are also declared as `"*"`
@@ -122,26 +145,30 @@ committed manifest stays path-only):
   support are used only by the tests). It carries **no** `replace`
   directive, so each resolves from the module proxy, and `go/go.sum` is
   committed.
-- Rust: `rs/Cargo.toml` takes `tabnas = { package = "tabnas-parser", path = "../../parser/rs" }`,
-  `tabnas-json = { path = "../../json/rs" }` and, as a dev-dependency,
-  `tabnas-support = { path = "../../support/rs" }` (the shared fixture
-  loader and runner). All three are on crates.io, but the committed
-  manifest names them by path alone, so the sibling checkout is the only
-  resolution here; `crates-release.yml` swaps the paths for crates.io
-  versions only in the copy it publishes. `rs/Cargo.lock` is committed and
-  `ci/rust/run.sh` holds it to the manifest, exempting only the siblings'
-  own version entries.
+- Rust: `rs/Cargo.toml` takes `tabnas = { package = "tabnas-parser", version = "X.Y.Z" }`,
+  `tabnas-json = "X.Y.Z"` and, as a dev-dependency,
+  `tabnas-support = { version = "X.Y.Z", features = ["serde_json"] }` (the
+  shared fixture loader and runner), each a crates.io requirement at its
+  latest release. `rs/Cargo.lock` is committed and records each one's
+  registry source and checksum, and `ci/rust/run.sh` runs every cargo
+  command `--locked`, so the gate tests the resolution the lock records:
+  moving a dependency to a newer release is a commit of `rs/Cargo.toml`
+  and `rs/Cargo.lock` together. `crates-release.yml` publishes the
+  manifest as committed. Until 10 December 2026 the manifest took all
+  three by path from sibling checkouts, which the maintainer ruled wrong
+  that day.
 
-So the TypeScript and Go suites need nothing beside this repo:
-`npm install` in `ts/` and `go test ./...` in `go/` fetch published
-releases. The Rust crate needs `https://github.com/tabnas/parser`,
-`https://github.com/tabnas/json` and `https://github.com/tabnas/support`
-cloned as siblings of this repo. Testing against an *unreleased* engine
-or json means wiring the siblings in by hand, which must never be
-committed (see "Never commit the local wiring" below). CI
-(`.github/workflows/ci.yml`) passes `deps: "parser support debug json"`
-to the org-shared `polyglot-ci.yml`, which clones those repos as
-siblings and builds against them (see [CI](#ci)).
+So no suite needs anything beside this repo: `npm install` in `ts/`,
+`go test ./...` in `go/` and `cargo test` in `rs/` fetch published
+releases. Testing against an *unreleased* engine or json means wiring
+sibling checkouts in by hand (admin's `make link` does it for TypeScript
+and Go without editing a tracked file), which must never be committed
+(see "Never commit the local wiring" below), and a run against such
+wiring says nothing of a release. CI uses no sibling either: the
+org-shared `polyglot-ci.yml` that `.github/workflows/ci.yml` calls
+installs from npm and resolves from the Go module proxy, and
+`.github/workflows/rust.yml` builds from crates.io, each as a consumer
+gets them (see [CI](#ci)).
 
 ## Authority and alignment rules
 
@@ -317,7 +344,7 @@ go build ./... && go vet ./...
 go test ./...        # includes the shared ../test/spec fixtures
 go test -coverpkg=./... -cover ./...
 
-# Rust (from rs/; needs ../../parser, ../../json and ../../support checked out)
+# Rust (from rs/; every dependency comes from crates.io, as rs/Cargo.lock records)
 cargo build --all-targets
 cargo test --all-targets && cargo test --doc   # includes the shared fixtures
 cargo clippy --all-targets --all-features -- -D warnings
@@ -419,10 +446,11 @@ The steps, in order:
    ```
 
    **Removing the lockfile is not enough on its own.** It does not touch
-   `node_modules`, and the sibling symlinks that make local development work
-   (`ts/node_modules/@tabnas/…` pointing at a checkout) survive it — the
-   suite then passes against unreleased code while appearing to verify the
-   published one. Reinstalling is the part that matters.
+   `node_modules`, and a sibling linked for local work
+   (`ts/node_modules/@tabnas/…` pointing at a checkout, admin's
+   `make link`) survives it — the suite then passes against unreleased
+   code while appearing to verify the published one. Reinstalling is the
+   part that matters.
 
    A clean install also covers the doc examples.
    `ts/test/doc-examples.test.*` resolves a doc example's `require`
@@ -732,9 +760,12 @@ compose with. **debug is a dev-only test dependency** here — jsonic no longer 
 ## CI
 
 `.github/workflows/ci.yml` is a caller: it delegates to the org-shared
-`tabnas/.github/.github/workflows/polyglot-ci.yml@main` and passes the
-one thing this repo decides, `deps: "parser support debug json"`, the
-repos it clones as siblings and builds this one against. Nothing in it
+`tabnas/.github/.github/workflows/polyglot-ci.yml@main` with no `deps`,
+so the shared workflow clones and links no other repository: every
+dependency comes from npm and the Go module proxy, at the version this
+repository's manifests name, as a consumer gets it (admin ADR-34). Until
+10 December 2026 it passed `deps: "parser support debug json"`, the
+repos it cloned as siblings and built this one against. Nothing in it
 publishes to npm. Because `@tabnas/debug` is a devDependency,
 `test/debug.test.js` runs as part of `npm test` there.
 
@@ -744,7 +775,9 @@ read it there rather than restating it here. One property of the fixtures
 holds on any runner: `.tsv` files are corrupted by CRLF, so a Windows
 checkout needs `git config --global core.autocrlf false`. The Rust gate
 is `.github/workflows/rust.yml`, separate because the shared workflow
-takes no Rust input.
+takes no Rust input: it runs `ci/rust/run.sh` on the MSRV in
+`rs/Cargo.toml`, with every crate from crates.io and no other repository
+cloned.
 
 ## Documentation
 
